@@ -69,7 +69,7 @@ def _inspection_summary(row: dict, org_id: UUID, user: CurrentUser) -> dict:
             "state": _state(row), "needs_review": bool(row.get("status") == "completed" and pending),
             "defect_count": len(ds) if row.get("status") == "completed" else None,
             "defect_classes": classes, "thumbnail_url": thumb,
-            "report_id": next(iter((get_supabase().table("inspection_reports").select("id").eq("inspection_id", str(row["id"])).limit(1).execute().data or [{}])), {}).get("id")}
+            "report_id": None}
 
 
 def _visible_rows(user: CurrentUser, org_id: UUID) -> list[dict]:
@@ -120,7 +120,9 @@ class Decision(BaseModel):
 @router.post("/auth/login")
 def login(body: dict):
     try:
-        result = get_supabase().auth.sign_in_with_password({"email": body.get("email"), "password": body.get("password")})
+        settings = __import__("app.core.config", fromlist=["get_settings"]).get_settings()
+        auth_client = create_client(settings.supabase_url, settings.supabase_service_role_key.get_secret_value())
+        result = auth_client.auth.sign_in_with_password({"email": body.get("email"), "password": body.get("password")})
         return {"access_token": result.session.access_token, "user": {
             "id": str(result.user.id), "full_name": (result.user.user_metadata or {}).get("full_name") or (result.user.email or "").split("@")[0],
             "email": result.user.email or "", "job_title": "", "default_site": "",
