@@ -39,6 +39,10 @@ export interface SolarApi {
 
   /** Sites and panel types for pickers and filters. */
   getLookups(): Promise<Lookups>
+  listCatalog(): Promise<CatalogItem[]>
+  createCatalogItem(input: { kind: 'site' | 'panel_type'; value: string }): Promise<CatalogItem>
+  updateCatalogItem(id: string, value: string): Promise<CatalogItem>
+  deleteCatalogItem(id: string): Promise<void>
 
   getDashboardStatistics(params: { period_days: number }): Promise<DashboardStatistics>
 
@@ -89,4 +93,11 @@ export class ApiError extends Error {
     this.status = status
     this.code = code
   }
+}
+
+export interface CatalogItem {
+  id: string
+  kind: 'site' | 'panel_type'
+  value: string
+  created_at?: string
 }
