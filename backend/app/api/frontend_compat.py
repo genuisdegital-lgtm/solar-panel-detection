@@ -9,7 +9,7 @@ import csv
 import io
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
@@ -470,7 +470,7 @@ def approve_inspection(inspection_id: UUID, user: CurrentUser = Depends(get_curr
 
 
 @router.get("/dashboard/statistics")
-def dashboard(period_days: int = Query(30, pattern="^(7|30|90)$"), organization_id: UUID | None = None,
+def dashboard(period_days: Literal[7, 30, 90] = 30, organization_id: UUID | None = None,
               user: CurrentUser = Depends(get_current_user)):
     memberships=membership_repo.list_for_user(user.id)
     if organization_id is None:
