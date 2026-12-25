@@ -312,6 +312,19 @@ def _inspection_detail_payload(inspection_id: UUID, user: CurrentUser):
             "models": models}
 
 
+@router.get("/inspections/export.csv")
+def export_inspections(user: CurrentUser=Depends(get_current_user), organization_id: UUID|None=None):
+    memberships=membership_repo.list_for_user(user.id)
+    if organization_id is None:
+        if not memberships:return Response(content="",media_type="text/csv")
+        organization_id=UUID(str(memberships[0]["organization_id"]))
+    rows=_visible_rows(user,organization_id); buf=io.StringIO(); writer=csv.writer(buf)
+    writer.writerow(["id","panel_id","site","inspected_at","state","defect_count"])
+    for r in rows:
+        s=_inspection_summary(r,organization_id,user);writer.writerow([s["id"],s["panel_id"],s["site"],s["inspected_at"],s["state"],s["defect_count"]])
+    return Response(content=buf.getvalue(),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=inspections.csv"})
+
+
 @router.get("/inspections/{inspection_id}")
 def read_inspection(inspection_id: UUID, user: CurrentUser = Depends(get_current_user)):
     return _inspection_detail_payload(inspection_id, user)
@@ -408,6 +421,7 @@ def approve_inspection(inspection_id: UUID, user: CurrentUser = Depends(get_curr
     pending = get_supabase().table("anomalies").select("id").eq("inspection_id",str(inspection_id)).eq("decision","pending").execute().data or []
     if pending: raise HTTPException(409, detail="All anomaly regions must be reviewed", headers=None)
     report=report_service.request(inspection_id,user)
+    get_supabase().table("inspection_reports").update({"approval_state":"issued","approved_by":str(user.id),"approved_at":datetime.now(timezone.utc).isoformat()}).eq("id",str(report.id)).execute()
     return {"report_id":str(report.id)}
 
 
@@ -466,6 +480,13 @@ def list_reports(page: int=Query(1,ge=1),page_size: int=Query(10,ge=1,le=100),st
     return {"items":out[start:start+page_size],"total":total,"page":page,"page_size":page_size,"counts":counts}
 
 
+@router.get("/reports/export.csv")
+def export_reports(user: CurrentUser=Depends(get_current_user)):
+    rows=list_reports(user=user)["items"];buf=io.StringIO();writer=csv.DictWriter(buf,fieldnames=["id","inspection_id","site","issued_at","language","state"])
+    writer.writeheader();writer.writerows(rows)
+    return Response(content=buf.getvalue(),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=reports.csv"})
+
+
 @router.get("/reports/{report_id}")
 def read_report(report_id: UUID, user: CurrentUser=Depends(get_current_user)):
     row=(get_supabase().table("inspection_reports").select("*").eq("id",str(report_id)).limit(1).execute().data or [])
@@ -479,7 +500,18 @@ def read_report(report_id: UUID, user: CurrentUser=Depends(get_current_user)):
 
 @router.get("/reports/{report_id}/pdf")
 def report_pdf(report_id: UUID, language: str="en", sections: str="summary", user: CurrentUser=Depends(get_current_user)):
-    raise HTTPException(501, detail="PDF export is not yet available for this report view")
+    rows=get_supabase().table("inspection_reports").select("inspection_id").eq("id",str(report_id)).limit(1).execute().data or []
+    if not rows: raise HTTPException(404,"Report not found")
+    inspection_id=UUID(str(rows[0]["inspection_id"]))
+    link=report_service.download_link(inspection_id,user)
+    import httpx
+    try:
+        response=httpx.get(link.url,timeout=30)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        raise HTTPException(502,"Report download temporarily unavailable")
+    return Response(content=response.content,media_type="application/pdf",
+                    headers={"Content-Disposition":f'attachment; filename="{link.filename}"'})
 
 
 @router.post("/reports/{report_id}/email",status_code=204)
@@ -488,21 +520,3 @@ def email_report(report_id: UUID, body: dict, user: CurrentUser=Depends(get_curr
     raise HTTPException(501, detail="Email delivery is not configured")
 
 
-@router.get("/inspections/export.csv")
-def export_inspections(user: CurrentUser=Depends(get_current_user), organization_id: UUID|None=None):
-    memberships=membership_repo.list_for_user(user.id)
-    if organization_id is None:
-        if not memberships:return Response(content="",media_type="text/csv")
-        organization_id=UUID(str(memberships[0]["organization_id"]))
-    rows=_visible_rows(user,organization_id); buf=io.StringIO(); writer=csv.writer(buf)
-    writer.writerow(["id","panel_id","site","inspected_at","state","defect_count"])
-    for r in rows:
-        s=_inspection_summary(r,organization_id,user);writer.writerow([s["id"],s["panel_id"],s["site"],s["inspected_at"],s["state"],s["defect_count"]])
-    return Response(content=buf.getvalue(),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=inspections.csv"})
-
-
-@router.get("/reports/export.csv")
-def export_reports(user: CurrentUser=Depends(get_current_user)):
-    rows=list_reports(user=user)["items"];buf=io.StringIO();writer=csv.DictWriter(buf,fieldnames=["id","inspection_id","site","issued_at","language","state"])
-    writer.writeheader();writer.writerows(rows)
-    return Response(content=buf.getvalue(),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=reports.csv"})
