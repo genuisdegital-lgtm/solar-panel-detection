@@ -1,0 +1,54 @@
+# Solar Panel backend deployment only.
+# Frontend is intentionally not part of this Blueprint.
+services:
+  - type: web
+    name: solar-panel-api
+    runtime: python
+    region: frankfurt
+    plan: free
+    branch: integration/frontend-backend
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SUPABASE_URL
+        value: https://wietaiqwgetonrmrlktf.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_AUDIENCE
+        value: authenticated
+      - key: REDIS_URL
+        sync: false
+      - key: AI_ENGINE
+        value: mock
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: worker
+    name: solar-panel-worker
+    runtime: python
+    region: frankfurt
+    plan: 0.5c-512mb
+    branch: integration/frontend-backend
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: celery -A app.worker.celery_app worker --loglevel=info --concurrency=1
+    maxShutdownDelaySeconds: 300
+    autoDeployTrigger: off
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SUPABASE_URL
+        value: https://wietaiqwgetonrmrlktf.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_AUDIENCE
+        value: authenticated
+      - key: REDIS_URL
+        sync: false
+      - key: AI_ENGINE
+        value: mock
