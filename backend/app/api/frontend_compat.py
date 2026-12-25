@@ -426,7 +426,7 @@ def approve_inspection(inspection_id: UUID, user: CurrentUser = Depends(get_curr
 
 
 @router.get("/dashboard/statistics")
-def dashboard(period_days: int = Query(30, regex="^(7|30|90)$"), organization_id: UUID | None = None,
+def dashboard(period_days: int = Query(30, pattern="^(7|30|90)$"), organization_id: UUID | None = None,
               user: CurrentUser = Depends(get_current_user)):
     memberships=membership_repo.list_for_user(user.id)
     if organization_id is None:
