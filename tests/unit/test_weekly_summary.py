@@ -3,7 +3,7 @@ import runpy
 from pathlib import Path
 
 
-MODULE = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "weekly_summary.py"))
+MODULE = runpy.run_path(str(Path(__file__).parents[2] / "scripts" / "weekly_summary.py"))
 
 
 def test_weekly_window_is_seven_days():
