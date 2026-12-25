@@ -76,7 +76,15 @@ def _supabase_headers(key: str) -> dict[str, str]:
     return {"apikey": key, "Authorization": f"Bearer {key}", "Accept": "application/json"}
 
 
+def email_delivery_configured(environ: dict[str, str]) -> bool:
+    return bool(environ.get("RESEND_API_KEY") and environ.get("RESEND_FROM_EMAIL"))
+
+
 def run() -> int:
+    if not email_delivery_configured(os.environ):
+        print("Email delivery skipped: Resend is not configured. No emails were sent.")
+        return 0
+
     base = os.environ["SUPABASE_URL"].rstrip("/")
     service_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     resend_key = os.environ["RESEND_API_KEY"]
