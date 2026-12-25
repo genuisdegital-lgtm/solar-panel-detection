@@ -221,15 +221,87 @@ def mark_notifications_read(user: CurrentUser = Depends(get_current_user)):
     return Response(status_code=204)
 
 
+class LookupValueCreate(BaseModel):
+    kind: str
+    value: str = Field(min_length=1, max_length=160)
+
+
+class LookupValuePatch(BaseModel):
+    value: str = Field(min_length=1, max_length=160)
+
+
+def _lookup_org(user: CurrentUser) -> str:
+    memberships = membership_repo.list_for_user(user.id)
+    if not memberships:
+        raise HTTPException(403, "Join an organization before managing inspection options")
+    return str(memberships[0]["organization_id"])
+
+
 @router.get("/lookups")
 def lookups(user: CurrentUser = Depends(get_current_user)):
     memberships = membership_repo.list_for_user(user.id)
     org_ids = [str(m["organization_id"]) for m in memberships]
     if not org_ids:
         return {"sites": [], "panel_types": []}
-    panels = get_supabase().table("solar_panels").select("location_label,panel_type").in_("organization_id", org_ids).execute().data or []
-    return {"sites": sorted({p["location_label"] for p in panels if p.get("location_label")}),
-            "panel_types": sorted({p["panel_type"] for p in panels if p.get("panel_type")})}
+    db = get_supabase()
+    configured = db.table("organization_lookup_values").select("kind,value").in_("organization_id", org_ids).execute().data or []
+    panels = db.table("solar_panels").select("location_label,panel_type").in_("organization_id", org_ids).execute().data or []
+    sites = {r["value"] for r in configured if r.get("kind") == "site"}
+    panel_types = {r["value"] for r in configured if r.get("kind") == "panel_type"}
+    sites.update(p["location_label"] for p in panels if p.get("location_label"))
+    panel_types.update(p["panel_type"] for p in panels if p.get("panel_type"))
+    return {"sites": sorted(sites), "panel_types": sorted(panel_types)}
+
+
+@router.get("/settings/catalog")
+def list_catalog(user: CurrentUser = Depends(get_current_user)):
+    org_id = _lookup_org(user)
+    rows = get_supabase().table("organization_lookup_values").select("id,kind,value,created_at").eq("organization_id", org_id).order("kind").order("value").execute().data or []
+    return rows
+
+
+@router.post("/settings/catalog", status_code=201)
+def create_catalog_item(body: LookupValueCreate, user: CurrentUser = Depends(get_current_user)):
+    kind = body.kind.strip()
+    value = body.value.strip()
+    if kind not in ("site", "panel_type") or not value:
+        raise HTTPException(422, "kind must be site or panel_type and value is required")
+    org_id = _lookup_org(user)
+    try:
+        rows = get_supabase().table("organization_lookup_values").insert(
+            {"organization_id": org_id, "kind": kind, "value": value}
+        ).execute().data or []
+    except Exception as exc:
+        if "23505" in str(exc) or "duplicate" in str(exc).lower():
+            raise HTTPException(409, "This option already exists") from exc
+        raise
+    return rows[0] if rows else {"kind": kind, "value": value}
+
+
+@router.patch("/settings/catalog/{item_id}")
+def update_catalog_item(item_id: UUID, body: LookupValuePatch, user: CurrentUser = Depends(get_current_user)):
+    org_id = _lookup_org(user)
+    value = body.value.strip()
+    if not value:
+        raise HTTPException(422, "value is required")
+    try:
+        rows = get_supabase().table("organization_lookup_values").update({"value": value}).eq("id", str(item_id)).eq("organization_id", org_id).execute().data or []
+    except Exception as exc:
+        if "23505" in str(exc) or "duplicate" in str(exc).lower():
+            raise HTTPException(409, "This option already exists") from exc
+        raise
+    if not rows:
+        raise HTTPException(404, "Option not found")
+    return rows[0]
+
+
+@router.delete("/settings/catalog/{item_id}", status_code=204)
+def delete_catalog_item(item_id: UUID, user: CurrentUser = Depends(get_current_user)):
+    org_id = _lookup_org(user)
+    result = get_supabase().table("organization_lookup_values").delete().eq("id", str(item_id)).eq("organization_id", org_id).execute()
+    if not result.data:
+        raise HTTPException(404, "Option not found")
+    return Response(status_code=204)
 
 
 @router.get("/inspections")
