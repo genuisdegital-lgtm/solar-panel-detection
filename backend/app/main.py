@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, inspections, me, organizations
+from app.api import frontend_compat, health, inspections, me, organizations
 from app.core.config import get_settings
 
 logging.basicConfig(
@@ -24,7 +24,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=False,  # we use a Bearer token, not cookies
     )
@@ -32,6 +32,9 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
 
     v1 = APIRouter(prefix="/api/v1")
+    # Compatibility routes must be registered first: they expose the exact
+    # contract consumed by the existing React app without frontend changes.
+    v1.include_router(frontend_compat.router)
     v1.include_router(me.router)
     v1.include_router(organizations.router)
     v1.include_router(inspections.router)
