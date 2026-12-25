@@ -192,6 +192,11 @@ function csv(rows: string[][]): Blob {
   return new Blob(['\uFEFF' + body], { type: 'text/csv;charset=utf-8' })
 }
 
+let mockCatalog = [
+  ...SITES.map((value, index) => ({ id: `mock-site-${index}`, kind: 'site' as const, value })),
+  ...PANEL_TYPES.map((value, index) => ({ id: `mock-type-${index}`, kind: 'panel_type' as const, value })),
+]
+
 export const mockApi: SolarApi = {
   auth: {
     async login({ email }) {
@@ -209,6 +214,25 @@ export const mockApi: SolarApi = {
 
   async getLookups() {
     return delay({ sites: [...SITES], panel_types: [...PANEL_TYPES] })
+  },
+  async listCatalog() { return delay(mockCatalog.map((item) => ({ ...item }))) },
+  async createCatalogItem(input) {
+    if (mockCatalog.some((item) => item.kind === input.kind && item.value.toLowerCase() === input.value.trim().toLowerCase())) {
+      throw new ApiError('This option already exists', 409, 'DUPLICATE')
+    }
+    const item = { id: `mock-${Date.now()}`, kind: input.kind, value: input.value.trim() }
+    mockCatalog = [...mockCatalog, item]
+    return delay({ ...item })
+  },
+  async updateCatalogItem(id, value) {
+    const item = mockCatalog.find((entry) => entry.id === id)
+    if (!item) throw new ApiError('Option not found', 404, 'NOT_FOUND')
+    item.value = value.trim()
+    return delay({ ...item })
+  },
+  async deleteCatalogItem(id) {
+    mockCatalog = mockCatalog.filter((item) => item.id !== id)
+    return delay(undefined)
   },
 
   async getDashboardStatistics({ period_days }) {
