@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from supabase import create_client
 
 from app.core.supabase_client import get_supabase
-from app.repositories import image_repo, inspection_repo, membership_repo, profile_repo
+from app.repositories import image_repo, inspection_repo, membership_repo, model_repo, profile_repo
 from app.schemas.inspection import InspectionCreate, InspectionStatus
 from app.schemas.user import CurrentUser, OrgRole
 from app.security.auth import get_current_user
@@ -63,11 +63,15 @@ def _inspection_summary(row: dict, org_id: UUID, user: CurrentUser) -> dict:
     classes = sorted({d.get("class_name", "crack") for d in ds if d.get("class_name") in {"dust", "bird", "leaves", "crack", "surface"}})
     if row.get("status") == "completed" and not classes and ds:
         classes = ["crack"]
+    known = {}
+    if row.get("detector_model_id"):
+        known = {x["class_id"]: x for x in model_repo.list_classes(UUID(str(row["detector_model_id"])))}
+    defect_count = sum(1 for d in ds if known.get(d["class_id"], {}).get("is_defect", True))
     return {"id": str(row["id"]), "panel_id": str(row.get("panel_id") or "—"),
             "site": row.get("site") or "—",
             "inspected_at": (row.get("inspected_at") or row.get("created_at") or datetime.now(timezone.utc).isoformat()),
             "state": _state(row), "needs_review": bool(row.get("status") == "completed" and pending),
-            "defect_count": len(ds) if row.get("status") == "completed" else None,
+            "defect_count": defect_count if row.get("status") == "completed" else None,
             "defect_classes": classes, "thumbnail_url": thumb,
             "report_id": None}
 
@@ -343,7 +347,7 @@ def _inspection_detail_payload(inspection_id: UUID, user: CurrentUser):
     models = {"detector": {"name": "YOLOv8", "version": row.get("detector_version") or "not-run"},
               "anomaly": {"name": "EfficientAD", "version": row.get("anomaly_version") or "not-run"}}
     # Include the original API fields as well as the frontend's richer view model.
-    return {**detail.model_dump(mode="json"), **summary,
+    return {**detail.model_dump(mode="json"), **summary, "defect_count": detail.defect_count,
             "panel_type": row.get("panel_type") or "", "technician": user.email or "",
             "image": {"url": img_url or "", "width": width, "height": height,
                       "filename": (original or {}).get("storage_path", "").split("/")[-1], "size_bytes": (original or {}).get("size_bytes") or 0},
