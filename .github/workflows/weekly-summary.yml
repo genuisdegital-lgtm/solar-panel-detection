@@ -1,6 +1,7 @@
 name: Weekly inspection email summaries
 
 on:
+  workflow_dispatch:
   schedule:
     # Monday 08:00 UTC = 09:00 Algeria (UTC+1).
     - cron: "0 8 * * 1"
