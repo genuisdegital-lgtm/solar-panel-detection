@@ -284,11 +284,10 @@ async def create_inspection(image: UploadFile = File(...), panel_id: str = Form(
     path = f"{org_id}/{user.id}/{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}.{ext}"
     storage_service.upload_bytes("originals", path, data, image.content_type)
     body = InspectionCreate(organization_id=org_id, storage_path=path, panel_id=UUID(panel_id) if panel_id else None)
-    out, created = inspection_service.create(body, user)
+    out, created = inspection_service.create(body, user, enqueue=start_analysis)
     get_supabase().table("inspections").update({"site": site, "panel_type": panel_type, "inspected_at": inspected_on.isoformat()}).eq("id", str(out.id)).execute()
     if not start_analysis:
         get_supabase().table("inspections").update({"status": "draft"}).eq("id", str(out.id)).execute()
-        # Prevent a queued job from processing a saved draft.
     return _inspection_detail_payload(UUID(str(out.id)), user)
 
 
@@ -450,6 +449,10 @@ def list_reports(page: int=Query(1,ge=1),page_size: int=Query(10,ge=1,le=100),st
     out=[]
     for r in rows:
         i=inspection_repo.get(UUID(str(r["inspection_id"]))) or {}
+        try:
+            inspection_service.get_detail(UUID(str(r["inspection_id"])), user)
+        except HTTPException:
+            continue
         out.append({"id":str(r["id"]),"inspection_id":str(r["inspection_id"]),"site":i.get("site") or "—",
                     "issued_at":r.get("approved_at") or r.get("created_at"),"language":r.get("language") or "en",
                     "state":r.get("approval_state") or "draft"})
