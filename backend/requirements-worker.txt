@@ -1,0 +1,3 @@
+# Extra packages ONLY for the AI worker machine (big: pulls PyTorch).
+-r requirements.txt
+ultralytics==8.4.247   # same version the model was trained with

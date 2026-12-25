@@ -1,0 +1,65 @@
+/*
+ * Figma design tokens — Solar AI Inspection System (file TNHr554ugSsIXRMuksq8Af).
+ * Every value below is a Figma variable or style. Names follow Figma: bg/canvas -> --bg-canvas.
+ * Do not add colors here that are not in Figma. Tints are derived with color-mix() or Tailwind /opacity.
+ */
+:root {
+  /* Background */
+  --bg-canvas: #f4f6fa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-sidebar: #0b2140;
+  --bg-sidebar-active: #16345c;
+
+  /* Border */
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Text */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --text-on-dark: #ffffff;
+  --text-on-dark-muted: #9fb3cf;
+
+  /* Brand */
+  --brand-primary: #12355b;
+  --brand-primary-hover: #0b2140;
+  --brand-primary-soft: #e7eef7;
+  --brand-accent: #f5a524;
+  --brand-accent-soft: #fef4e1;
+
+  /* Status */
+  --status-success: #16a34a;
+  --status-success-soft: #dcfce7;
+  --status-warning: #d97706;
+  --status-warning-soft: #fef3c7;
+  --status-danger: #dc2626;
+  --status-danger-soft: #fee2e2;
+  --status-info: #2563eb;
+  --status-info-soft: #dbeafe;
+
+  /* Defect classes */
+  --defect-dust: #d97706;
+  --defect-bird: #7c3aed;
+  --defect-leaves: #16a34a;
+  --defect-crack: #dc2626;
+  --defect-surface: #db2777;
+  --defect-anomaly: #0891b2;
+
+  /* Panel illustration */
+  --panel-cell: #1b3a6b;
+  --panel-frame: #c9d3e0;
+  --panel-line: #2e5590;
+
+  /* Anomaly heat scale (Figma legend gradient; heatmap only, not a UI color) */
+  --heat-high: #ed2121;
+  --heat-mid: #ff9e0d;
+  --heat-low: #fff28066;
+
+  /* Radius and effects are Tailwind theme variables: see src/styles/globals.css (@theme). */
+
+  /* App shell (screens) */
+  --sidebar-width: 264px;
+  --topbar-height: 72px;
+}

@@ -1,0 +1,38 @@
+import { defineMessages } from '@/lib/i18n'
+
+export const detectionMessages = defineMessages({
+  ar: {
+    viewMode: 'طريقة العرض',
+    modes: { original: 'الأصلية', detections: 'الاكتشافات (YOLO)', heatmap: 'خريطة الشذوذ', combined: 'مدمج' },
+    zoomIn: 'تكبير',
+    zoomOut: 'تصغير',
+    fit: 'ملاءمة الصورة',
+    zoomLevel: 'مستوى التكبير',
+    threshold: 'عتبة الثقة',
+    yoloBoxes: 'مربعات YOLO',
+    heatmapLayer: 'خريطة الشذوذ',
+    heatScale: 'درجة الشذوذ (EfficientAD):',
+    low: 'منخفض',
+    high: 'مرتفع',
+    imageAlt: (file: string) => `صورة اللوح ${file}`,
+    viewerHint: 'استخدم Ctrl + عجلة الفأرة أو + و − للتكبير، واسحب الصورة للتحريك.',
+    legend: 'دليل الألوان',
+  },
+  en: {
+    viewMode: 'View mode',
+    modes: { original: 'Original', detections: 'Detections (YOLO)', heatmap: 'Anomaly map', combined: 'Combined' },
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fit: 'Fit image',
+    zoomLevel: 'Zoom level',
+    threshold: 'Confidence threshold',
+    yoloBoxes: 'YOLO boxes',
+    heatmapLayer: 'Anomaly map',
+    heatScale: 'Anomaly score (EfficientAD):',
+    low: 'Low',
+    high: 'High',
+    imageAlt: (file: string) => `Panel image ${file}`,
+    viewerHint: 'Use Ctrl + mouse wheel or + and − to zoom, and drag the image to pan.',
+    legend: 'Color legend',
+  },
+})

@@ -1,0 +1,13 @@
+fastapi==0.168.3
+uvicorn[standard]==0.54.0
+pydantic-settings==2.16.4
+PyJWT[crypto]==2.15.0
+supabase==2.33.0
+
+# tests
+pytest==9.1.1
+httpx==0.28.1
+celery==5.6.2
+redis==6.4.0
+reportlab==5.0.1
+pillow>=11.0,<14
