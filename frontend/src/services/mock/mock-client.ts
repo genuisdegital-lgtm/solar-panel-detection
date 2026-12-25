@@ -213,7 +213,10 @@ export const mockApi: SolarApi = {
   },
 
   async getLookups() {
-    return delay({ sites: [...SITES], panel_types: [...PANEL_TYPES] })
+    return delay({
+      sites: mockCatalog.filter((item) => item.kind === 'site').map((item) => item.value),
+      panel_types: mockCatalog.filter((item) => item.kind === 'panel_type').map((item) => item.value),
+    })
   },
   async listCatalog() { return delay(mockCatalog.map((item) => ({ ...item }))) },
   async createCatalogItem(input) {
