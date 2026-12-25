@@ -19,7 +19,7 @@ from supabase import create_client
 
 from app.core.supabase_client import get_supabase
 from app.repositories import image_repo, inspection_repo, membership_repo, profile_repo
-from app.schemas.inspection import InspectionCreate
+from app.schemas.inspection import InspectionCreate, InspectionStatus
 from app.schemas.user import CurrentUser, OrgRole
 from app.security.auth import get_current_user
 from app.security.permissions import get_membership
@@ -53,21 +53,18 @@ def _state(row: dict) -> str:
 
 
 def _inspection_summary(row: dict, org_id: UUID, user: CurrentUser) -> dict:
-    panel = {}
-    if row.get("panel_id"):
-        panel = (get_supabase().table("solar_panels").select("name,location_label,panel_type")
-                 .eq("id", str(row["panel_id"])).eq("organization_id", str(org_id)).limit(1).execute().data or [{}])[0]
     images = image_repo.list_for_inspection(UUID(str(row["id"])))
     urls = storage_service.signed_urls([(i["storage_bucket"], i["storage_path"]) for i in images if i["kind"] in ("thumbnail", "original")], 600)
     thumb = next((urls[(i["storage_bucket"], i["storage_path"])] for i in images
                   if i["kind"] in ("thumbnail", "original") and (i["storage_bucket"], i["storage_path"]) in urls), None)
     ds = inspection_repo.list_detections(UUID(str(row["id"]))) if row.get("status") == "completed" else []
-    pending = get_supabase().table("anomalies").select("id").eq("inspection_id", str(row["id"])).eq("decision", "pending").execute().data or []
+    anomalies = inspection_repo.list_anomalies(UUID(str(row["id"]))) if row.get("status") == "completed" else []
+    pending = [a for a in anomalies if a.get("decision", "pending") == "pending"]
     classes = sorted({d.get("class_name", "crack") for d in ds if d.get("class_name") in {"dust", "bird", "leaves", "crack", "surface"}})
     if row.get("status") == "completed" and not classes and ds:
         classes = ["crack"]
-    return {"id": str(row["id"]), "panel_id": panel.get("name") or str(row.get("panel_id") or "—"),
-            "site": row.get("site") or panel.get("location_label") or "—",
+    return {"id": str(row["id"]), "panel_id": str(row.get("panel_id") or "—"),
+            "site": row.get("site") or "—",
             "inspected_at": (row.get("inspected_at") or row.get("created_at") or datetime.now(timezone.utc).isoformat()),
             "state": _state(row), "needs_review": bool(row.get("status") == "completed" and pending),
             "defect_count": len(ds) if row.get("status") == "completed" else None,
@@ -77,10 +74,11 @@ def _inspection_summary(row: dict, org_id: UUID, user: CurrentUser) -> dict:
 
 def _visible_rows(user: CurrentUser, org_id: UUID) -> list[dict]:
     membership = get_membership(user, org_id)
-    q = get_supabase().table("inspections").select("*").eq("organization_id", str(org_id))
-    if membership.role != OrgRole.manager:
-        q = q.eq("created_by", str(user.id))
-    return q.order("created_at", desc=True).limit(500).execute().data or []
+    created_by = None if membership.role == OrgRole.manager else user.id
+    rows, _ = inspection_repo.list_page(
+        organization_id=org_id, created_by=created_by, status=None, limit=500, offset=0
+    )
+    return rows
 
 
 def _parse_month(value: str | None):
@@ -159,11 +157,6 @@ def reset_password(body: dict):
     raise HTTPException(501, detail="Password reset confirmation must be completed through the Supabase recovery session.", headers=None)
 
 
-@router.get("/me")
-def read_profile(user: CurrentUser = Depends(get_current_user)):
-    return _profile(user)
-
-
 @router.patch("/me")
 def patch_profile(body: ProfilePatch, user: CurrentUser = Depends(get_current_user)):
     updates = body.model_dump(exclude_none=True)
@@ -234,11 +227,22 @@ def lookups(user: CurrentUser = Depends(get_current_user)):
 
 
 @router.get("/inspections")
-def list_inspections(page: int = Query(1, ge=1), page_size: int = Query(9, ge=1, le=100),
+def list_inspections(request: Request, page: int = Query(1, ge=1), page_size: int = Query(9, ge=1, le=100),
                      status_filter: str | None = Query(None, alias="status"), site: str | None = None,
                      defect_class: str | None = None, month: str | None = None, q: str | None = None,
                      sort: str = "inspected_at:desc", organization_id: UUID | None = None,
+                     limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
                      user: CurrentUser = Depends(get_current_user)):
+    # Preserve the original paginated JSON API for clients that pass
+    # organization_id/limit/offset; the React contract uses page/page_size.
+    if "page" not in request.query_params and "page_size" not in request.query_params:
+        if organization_id is None:
+            raise HTTPException(422, "organization_id is required")
+        try:
+            legacy_status = InspectionStatus(status_filter) if status_filter else None
+        except ValueError:
+            raise HTTPException(422, "Invalid inspection status")
+        return inspection_service.list_for_user(user, organization_id, legacy_status, limit, offset)
     if organization_id is None:
         memberships = membership_repo.list_for_user(user.id)
         if not memberships:
@@ -336,7 +340,9 @@ def _inspection_detail_payload(inspection_id: UUID, user: CurrentUser):
     height = (original or {}).get("height") or 1
     models = {"detector": {"name": "YOLOv8", "version": row.get("detector_version") or "not-run"},
               "anomaly": {"name": "EfficientAD", "version": row.get("anomaly_version") or "not-run"}}
-    return {**summary, "panel_type": row.get("panel_type") or "", "technician": profile_repo.get_full_name(user.id) or "",
+    # Include the original API fields as well as the frontend's richer view model.
+    return {**detail.model_dump(mode="json"), **summary,
+            "panel_type": row.get("panel_type") or "", "technician": user.email or "",
             "image": {"url": img_url or "", "width": width, "height": height,
                       "filename": (original or {}).get("storage_path", "").split("/")[-1], "size_bytes": (original or {}).get("size_bytes") or 0},
             "created_at": row.get("created_at"), "progress": ({"percent": 50, "step": "detection"} if row.get("status") == "processing" else None),
