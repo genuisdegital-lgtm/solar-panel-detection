@@ -36,7 +36,7 @@ def _not_found() -> HTTPException:
 
 
 # ----------------------------------------------------------- create ----
-def create(body: InspectionCreate, user: CurrentUser) -> tuple[InspectionOut, bool]:
+def create(body: InspectionCreate, user: CurrentUser, *, enqueue: bool = True) -> tuple[InspectionOut, bool]:
     """Returns (inspection, created). created=False: replay of an earlier request."""
     get_membership(user, body.organization_id)  # 403 if not a member
     extension = storage_service.validate_storage_path(
@@ -84,7 +84,7 @@ def create(body: InspectionCreate, user: CurrentUser) -> tuple[InspectionOut, bo
 
     out = InspectionOut.model_validate(row)
     created = bool(result["created"])
-    if created:
+    if created and enqueue:
         queue.enqueue_inspection(out.id)
     return out, created
 
