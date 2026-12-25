@@ -14,6 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
+from supabase import create_client
 
 from app.core.supabase_client import get_supabase
 from app.repositories import image_repo, inspection_repo, membership_repo, profile_repo
@@ -60,15 +61,17 @@ def _inspection_summary(row: dict, org_id: UUID, user: CurrentUser) -> dict:
     thumb = next((urls[(i["storage_bucket"], i["storage_path"])] for i in images
                   if i["kind"] in ("thumbnail", "original") and (i["storage_bucket"], i["storage_path"]) in urls), None)
     ds = inspection_repo.list_detections(UUID(str(row["id"]))) if row.get("status") == "completed" else []
+    pending = get_supabase().table("anomalies").select("id").eq("inspection_id", str(row["id"])).eq("decision", "pending").execute().data or []
     classes = sorted({d.get("class_name", "crack") for d in ds if d.get("class_name") in {"dust", "bird", "leaves", "crack", "surface"}})
     if row.get("status") == "completed" and not classes and ds:
         classes = ["crack"]
     return {"id": str(row["id"]), "panel_id": panel.get("name") or str(row.get("panel_id") or "—"),
             "site": row.get("site") or panel.get("location_label") or "—",
             "inspected_at": (row.get("inspected_at") or row.get("created_at") or datetime.now(timezone.utc).isoformat()),
-            "state": _state(row), "needs_review": bool(row.get("status") == "completed" and (inspection_repo.list_anomalies(UUID(str(row["id"]))) or False)),
+            "state": _state(row), "needs_review": bool(row.get("status") == "completed" and pending),
             "defect_count": len(ds) if row.get("status") == "completed" else None,
-            "defect_classes": classes, "thumbnail_url": thumb, "report_id": None}
+            "defect_classes": classes, "thumbnail_url": thumb,
+            "report_id": next(iter((get_supabase().table("inspection_reports").select("id").eq("inspection_id", str(row["id"])).limit(1).execute().data or [{}])), {}).get("id")}
 
 
 def _visible_rows(user: CurrentUser, org_id: UUID) -> list[dict]:
@@ -475,7 +478,7 @@ def list_reports(page: int=Query(1,ge=1),page_size: int=Query(10,ge=1,le=100),st
     if site:out=[r for r in out if r["site"]==site]
     if month:out=[r for r in out if str(r["issued_at"])[:7]==month]
     if q:out=[r for r in out if q.lower() in (r["id"]+r["site"]).lower()]
-    counts={"all":len(rows),"issued":sum(r.get("approval_state")=="issued" for r in rows),"draft":sum(r.get("approval_state","draft")=="draft" for r in rows)}
+    counts={"all":len(out),"issued":sum(r["state"]=="issued" for r in out),"draft":sum(r["state"]=="draft" for r in out)}
     total=len(out);start=(page-1)*page_size
     return {"items":out[start:start+page_size],"total":total,"page":page,"page_size":page_size,"counts":counts}
 
