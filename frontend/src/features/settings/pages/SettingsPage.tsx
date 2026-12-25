@@ -16,6 +16,7 @@ import { usePreferences, useProfile, useUpdatePreferences } from '@/services/que
 import type { ReportLanguage, UserPreferences } from '@/types/api'
 import { ProfileCard } from '../components/ProfileCard'
 import { SettingRow } from '../components/SettingRow'
+import { CatalogManager } from '../components/CatalogManager'
 import { settingsMessages } from '../settings-messages'
 
 const SECTIONS = [
@@ -187,6 +188,7 @@ export default function SettingsPage() {
                   </SettingRow>
                 ))}
               </Card>
+              <CatalogManager />
             </>
           )}
         </div>
