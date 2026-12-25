@@ -31,3 +31,12 @@ def test_email_escapes_user_name_and_includes_totals():
     assert "<script>" not in html
     assert "&lt;script&gt;" in html
     assert ">3<" in html
+
+
+def test_email_delivery_is_skipped_without_resend_configuration():
+    assert MODULE["email_delivery_configured"]({}) is False
+    assert MODULE["email_delivery_configured"]({"RESEND_API_KEY": "re_test"}) is False
+    assert MODULE["email_delivery_configured"]({
+        "RESEND_API_KEY": "re_test",
+        "RESEND_FROM_EMAIL": "noreply@example.com",
+    }) is True
