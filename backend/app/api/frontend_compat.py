@@ -12,8 +12,9 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel, Field
+from fastapi.responses import JSONResponse
 from supabase import create_client
 
 from app.core.supabase_client import get_supabase
@@ -268,9 +269,37 @@ def list_inspections(page: int = Query(1, ge=1), page_size: int = Query(9, ge=1,
 
 
 @router.post("/inspections", status_code=201)
-async def create_inspection(image: UploadFile = File(...), panel_id: str = Form(...), site: str = Form(...),
-                            panel_type: str = Form(...), inspected_on: date = Form(...),
-                            start_analysis: bool = Form(True), user: CurrentUser = Depends(get_current_user)):
+async def create_inspection(request: Request, response: Response,
+                            user: CurrentUser = Depends(get_current_user)):
+    # Preserve the original backend JSON API while also accepting the
+    # existing React app's multipart upload contract on the same URL.
+    content_type = request.headers.get("content-type", "").lower()
+    if "application/json" in content_type:
+        try:
+            payload = InspectionCreate.model_validate(await request.json())
+        except Exception as exc:
+            raise HTTPException(422, "Invalid inspection payload") from exc
+        out, created = inspection_service.create(payload, user)
+        if not created:
+            response.status_code = 200
+        return out
+
+    if "multipart/form-data" not in content_type:
+        raise HTTPException(415, "Send JSON or multipart/form-data")
+    form = await request.form()
+    image = form.get("image")
+    if not isinstance(image, UploadFile):
+        # Starlette's request.form() may return its UploadFile base class.
+        if not (hasattr(image, "read") and hasattr(image, "content_type")):
+            raise HTTPException(422, "Image file is required")
+    panel_id = str(form.get("panel_id") or "").strip()
+    site = str(form.get("site") or "").strip()
+    panel_type = str(form.get("panel_type") or "").strip()
+    try:
+        inspected_on = date.fromisoformat(str(form.get("inspected_on")))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "inspected_on must be YYYY-MM-DD")
+    start_analysis = str(form.get("start_analysis", "true")).lower() in ("true", "1", "yes")
     if image.content_type not in ("image/jpeg", "image/png"):
         raise HTTPException(422, "Image must be JPG or PNG")
     data = await image.read(52_428_800 + 1)
