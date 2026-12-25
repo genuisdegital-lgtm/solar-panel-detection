@@ -111,6 +111,10 @@ export const httpApi: SolarApi = {
   },
 
   getLookups: () => request('GET', '/lookups'),
+  listCatalog: () => request('GET', '/settings/catalog'),
+  createCatalogItem: (input) => request('POST', '/settings/catalog', { body: input }),
+  updateCatalogItem: (id, value) => request('PATCH', `/settings/catalog/${encodeURIComponent(id)}`, { body: { value } }),
+  deleteCatalogItem: (id) => request('DELETE', `/settings/catalog/${encodeURIComponent(id)}`),
 
   getDashboardStatistics: (params) => request('GET', '/dashboard/statistics', { query: params }),
 
