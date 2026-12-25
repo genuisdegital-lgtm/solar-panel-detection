@@ -23,3 +23,8 @@ class MeOut(BaseModel):
     id: UUID
     email: str | None = None
     memberships: list[OrgMembership]
+    full_name: str = ""
+    job_title: str = ""
+    default_site: str = ""
+    initials: str = ""
+    avatar_url: str | None = None
