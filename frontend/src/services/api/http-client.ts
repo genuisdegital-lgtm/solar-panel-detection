@@ -85,6 +85,10 @@ function upload<T>(path: string, form: FormData, onProgress?: (percent: number) 
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(body as T)
       else {
+        if (xhr.status === 401) {
+          clearSession()
+          window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+        }
         const detail = (body as Partial<ApiErrorBody> | null)?.detail
         reject(new ApiError(typeof detail === 'string' ? detail : xhr.statusText, xhr.status, (body as Partial<ApiErrorBody> | null)?.code))
       }
