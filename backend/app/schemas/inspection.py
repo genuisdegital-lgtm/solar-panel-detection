@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class InspectionStatus(str, Enum):
+    draft = "draft"
     queued = "queued"
     processing = "processing"
     completed = "completed"
