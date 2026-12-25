@@ -1,6 +1,6 @@
 import { Bell, Globe, Menu, Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { paths } from '@/app/routes'
 import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -81,6 +81,7 @@ function GlobalSearch() {
 function NotificationsMenu() {
   const t = useMessages(layoutMessages)
   const { locale } = useLocale()
+  const navigate = useNavigate()
   const { data } = useNotifications()
   const markRead = useMarkNotificationsRead()
   const unread = data?.filter((n) => !n.read).length ?? 0
@@ -96,17 +97,15 @@ function NotificationsMenu() {
         <DropdownMenuSeparator />
         {data && data.length === 0 && <p className="px-3 py-4 text-body text-fg-muted">{t.noNotifications}</p>}
         {data?.map((n) => (
-          <DropdownMenuItem key={n.id} asChild className="items-start">
-            <Link to={paths.inspection(n.inspection_id)}>
-              <span
-                className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : n.kind === 'analysis_failed' ? 'bg-danger' : n.kind === 'review_needed' ? 'bg-warning' : 'bg-success'}`}
-                aria-hidden
-              />
-              <span className="flex min-w-0 flex-col">
-                <span className={n.read ? 'text-fg-secondary' : 'text-fg'}>{t.notification[n.kind](n.inspection_id)}</span>
-                <span className="text-caption text-fg-muted">{formatDateTime(n.created_at, locale)}</span>
-              </span>
-            </Link>
+          <DropdownMenuItem key={n.id} className="items-start" onSelect={() => navigate(paths.inspection(n.inspection_id))}>
+            <span
+              className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : n.kind === 'analysis_failed' ? 'bg-danger' : n.kind === 'review_needed' ? 'bg-warning' : 'bg-success'}`}
+              aria-hidden
+            />
+            <span className="flex min-w-0 flex-col">
+              <span className={n.read ? 'text-fg-secondary' : 'text-fg'}>{t.notification[n.kind](n.inspection_id)}</span>
+              <span className="text-caption text-fg-muted">{formatDateTime(n.created_at, locale)}</span>
+            </span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
