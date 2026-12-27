@@ -6,7 +6,7 @@
 
 export const ACCEPTED_TYPES = ['image/jpeg', 'image/png'] as const
 export const MAX_BYTES = 20 * 1024 * 1024
-export const MIN_LONG_SIDE = 1280
+export const MIN_SIDE_PX = 640
 
 export type CheckStatus = 'pass' | 'warn' | 'fail'
 
@@ -77,7 +77,7 @@ export async function analyseImage(file: File): Promise<QualityReport> {
   const mean = n ? lapSum / n : 0
   const sharpness = n ? lapSq / n - mean * mean : 0
 
-  const resolution: CheckStatus = Math.max(width, height) >= MIN_LONG_SIDE ? 'pass' : 'fail'
+  const resolution: CheckStatus = Math.min(width, height) >= MIN_SIDE_PX ? 'pass' : 'fail'
   const sharpnessStatus: CheckStatus = sharpness >= 100 ? 'pass' : sharpness >= 40 ? 'warn' : 'fail'
   const exposureStatus: CheckStatus =
     brightness < 40 || brightness > 225 ? 'fail' : highlights > 0.02 || brightness < 70 || brightness > 200 ? 'warn' : 'pass'
