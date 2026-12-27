@@ -14,6 +14,7 @@ export const defectLabels: Record<DefectClass, { full: Localized; short: Localiz
   },
   crack: { full: { ar: 'تشققات / كسور', en: 'Cracks / breaks' }, short: { ar: 'تشقق', en: 'Crack' } },
   surface: { full: { ar: 'تلف سطحي', en: 'Surface damage' }, short: { ar: 'تلف سطحي', en: 'Surface' } },
+  cover: { full: { ar: 'تغطية اللوح', en: 'Panel covering' }, short: { ar: 'تغطية', en: 'Cover' } },
   anomaly: {
     full: { ar: 'شذوذ — مراجعة بشرية', en: 'Anomaly — human review' },
     short: { ar: 'شذوذ', en: 'Anomaly' },
