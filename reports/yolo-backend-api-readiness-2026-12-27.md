@@ -16,16 +16,11 @@ Read-only code audit on branch `integration/frontend-backend`. No application co
 
 ## Findings
 
-### Blocking: YOLO class names are not faithfully represented in the frontend results contract
+### Resolved in branch: explicit YOLO-to-frontend class mapping
 
-The registered YOLO model has six classes: `bird_drop`, `clean`, `dust`, `cover`, `crack`, and `normal`. The frontend's current `DefectClass` contract supports `dust`, `bird`, `leaves`, `crack`, `surface`, and `anomaly`.
+The previous class-contract blocker has been addressed on `integration/frontend-backend`. `backend/app/api/defect_mapping.py` now maps `bird_drop` to `bird`, preserves `dust`, `cover`, and `crack`, retains compatible legacy labels, and returns `None` for healthy classes (`clean`, `normal`) and unknown labels. The compatibility API only counts and emits detections whose model registry metadata explicitly marks them as defects; unsupported or healthy classes are not coerced to `crack`. The frontend defect token set now includes `cover` with Arabic/English labels.
 
-In `backend/app/api/frontend_compat.py`, `GET /inspections/{id}/results` currently maps only `dust`, `bird`, `leaves`, `crack`, and `surface` through unchanged; every other class is silently converted to `crack`. Consequently:
-- `bird_drop` is incorrectly rendered as `crack` instead of `bird`.
-- `cover` is incorrectly rendered as `crack`.
-- `clean` and `normal` are incorrectly rendered as `crack`, despite their registry metadata marking them as non-defects.
-
-This can produce false crack overlays and misleading result summaries. Do not activate YOLO against the current frontend mapping. A deliberate contract update is needed: map `bird_drop` to `bird`; preserve `dust` and `crack`; decide the product/UI meaning of `cover` before mapping it (the registry label itself says its definition needs confirmation); and ensure `clean`/`normal` are represented as healthy classifications or excluded from defect overlays without being mislabeled as defects.
+Unit tests were added under the repository's configured pytest discovery path (`tests/test_defect_mapping.py`) to cover all six registered classes, legacy compatibility, and unknown labels. The earlier copy under `backend/tests/` was removed because `pytest.ini` only discovers `tests/`. The API module docstring was also corrected to describe the mapping behavior. Current CI runs for these latest commits are being checked; do not treat the mapping change as fully validated until the newest backend workflow completes successfully.
 
 ### Important: detector output and frontend coordinates are compatible
 
@@ -45,12 +40,11 @@ The API can enqueue jobs when `REDIS_URL` is configured, but actual inference re
 
 ## Readiness decision
 
-**Not ready for YOLO activation yet.** The worker pipeline and persistence path are present, but the class-to-UI mapping is a correctness blocker. Review-trigger semantics and the worker runtime must also be confirmed.
+**Not ready for YOLO activation yet.** The class-to-UI mapping blocker has been fixed in the integration branch, subject to latest CI confirmation. Review-trigger semantics, dedicated worker runtime, migration drift, and a non-production end-to-end test remain outstanding.
 
 ## Recommended next work
 
-1. Agree on the six-class frontend contract, especially `cover`, `clean`, and `normal`.
-2. Implement and test an explicit class mapping with tests proving no unknown class silently becomes `crack`.
-3. Add tests for notification behavior when a completed inspection has pending review-worthy detections but no anomaly regions.
-4. Reconcile migration 005's SHA-256 with the approved artifact before any migration replay.
-5. Run an end-to-end test on a non-production test environment with a dedicated YOLO worker; keep production on `mock` until explicitly approved.
+1. Confirm the new mapping tests and frontend build pass on the latest branch commit.
+2. Add/confirm notification tests for review-worthy detections when no anomaly regions are persisted; product semantics must be agreed first.
+3. Reconcile migration 005's SHA-256 with the approved artifact before any migration replay.
+4. Prepare a non-production end-to-end test plan with a dedicated YOLO worker, without changing production configuration. Keep production on `mock` until explicitly approved.
