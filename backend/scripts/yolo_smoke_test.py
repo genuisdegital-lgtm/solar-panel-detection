@@ -5,7 +5,15 @@ This uses a synthetic image only to verify the inference pipeline, not model acc
 """
 import json
 import os
+import sys
 import tempfile
+from pathlib import Path
+
+# The workflow runs this file from backend/, while Python otherwise places only
+# backend/scripts/ on sys.path when executing a script by filename.
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
 import cv2
 import numpy as np
