@@ -139,8 +139,12 @@ def test_run_inference_returns_original_pixel_boxes(monkeypatch):
     class FakeImage:
         shape = (800, 1000, 3)
 
+    class FakeCoordinates:
+        def tolist(self):
+            return [12.5, 20.0, 300.0, 400.0]
+
     class FakeBox:
-        xyxy = [[12.5, 20.0, 300.0, 400.0]]
+        xyxy = [FakeCoordinates()]
         cls = [4]
         conf = [0.91]
 
