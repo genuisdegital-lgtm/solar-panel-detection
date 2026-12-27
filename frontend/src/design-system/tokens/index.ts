@@ -3,7 +3,7 @@
  * Values live only in CSS; TypeScript refers to them by variable name so there is one source of truth.
  * SVG and Recharts can take `cssVar(...)` directly; Canvas needs `readToken(...)` to get the resolved color.
  */
-export const defectClasses = ['dust', 'bird', 'leaves', 'crack', 'surface', 'anomaly'] as const
+export const defectClasses = ['dust', 'bird', 'leaves', 'crack', 'surface', 'cover', 'anomaly'] as const
 export type DefectClass = (typeof defectClasses)[number]
 
 export type ColorToken =
