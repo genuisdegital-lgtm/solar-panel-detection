@@ -19,6 +19,20 @@ Five external 640x640 images were selected for a functional inference check. The
 | `Electrical-17` | `clean` 60.11% and `normal` 51.88% | two overlapping near-full-frame boxes | PASS | A visible thin irregular line/possible crack is present. The model did not detect `crack`; the simultaneous `clean` + `normal` outputs are a concerning false/ambiguous result. Requires human review. |
 | `Physical-49` | `crack` | 78.98% | PASS | Extensive visible cell/glass cracking; `crack` prediction is consistent with the image. |
 
+
+## Bounding-box and cross-class overlap inspection
+
+The GitHub Actions log contains the original coordinates for every prediction. For `Electrical-17`, the two outputs are:
+
+| Class | Confidence | Bounding box [x1, y1, x2, y2] |
+|---|---:|---|
+| `clean` | 60.11% | [0.00, 0.92, 639.14, 640.00] |
+| `normal` | 51.88% | [0.00, 1.64, 638.61, 640.00] |
+
+Their intersection-over-union (IoU) is approximately **0.998**, so these are effectively two predictions for the same near-full-frame region, not two spatially distinct findings. They have different class IDs. Standard class-aware YOLO non-maximum suppression can retain highly overlapping boxes when their predicted classes differ; therefore this observation alone does not prove that post-processing is broken or that same-class duplicate suppression failed. It does show a cross-class disagreement between `clean` and `normal`.
+
+No inference or post-processing settings were changed. Do not add class-agnostic suppression or merge these classes as a quick fix: that would change model behavior and requires agreement from the AI engineer and product definition.
+
 ## Runtime and quality
 
 - Images processed: 5
