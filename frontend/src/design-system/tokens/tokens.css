@@ -45,6 +45,7 @@
   --defect-leaves: #16a34a;
   --defect-crack: #dc2626;
   --defect-surface: #db2777;
+  --defect-cover: var(--defect-surface);
   --defect-anomaly: #0891b2;
 
   /* Panel illustration */
