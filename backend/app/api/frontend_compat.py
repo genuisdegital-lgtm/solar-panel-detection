@@ -1,7 +1,7 @@
 """Compatibility API for the existing React Solar AI application.
 
 This module adapts the established Supabase/Celery domain services to the
-frontend's stable wire contract. It deliberately leaves frontend code untouched.
+frontend's stable wire contract, including explicit detector-class mapping.
 """
 from __future__ import annotations
 
