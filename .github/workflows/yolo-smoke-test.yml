@@ -2,6 +2,11 @@ name: YOLO model smoke test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [integration/frontend-backend]
+    paths:
+      - "backend/scripts/smoke_test_yolo.py"
+      - ".github/workflows/yolo-smoke-test.yml"
 
 permissions:
   contents: read
