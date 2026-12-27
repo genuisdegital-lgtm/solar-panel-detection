@@ -34,7 +34,7 @@ Quality-gate success only means the images passed the configured input checks; i
 
 ## Findings and recommended follow-up
 
-1. **Review the Electrical-17 miss first.** It visibly contains a possible crack, while YOLO returned `clean` and `normal`. Inspect its annotation and class mapping before considering any threshold or model changes.
+1. **Review the Electrical-17 miss first.** It visibly contains a possible crack, while YOLO returned `clean` and `normal`. The current repository branch has no matching YOLO label file, COCO annotation JSON, or source class-index file, so its source label cannot yet be verified locally. Retrieve the exact upstream COCO annotation file and match its image record before deciding whether this is a model miss or a source-label mismatch. Do not change thresholds or weights.
 2. Inspect predicted bounding boxes, especially near-full-frame boxes and overlapping/conflicting detections. Verify whether the inference post-processing is returning duplicate boxes.
 3. Obtain trusted ground-truth labels/YOLO annotations for a larger held-out sample. Then calculate per-class precision, recall, F1, confusion matrix, mAP50, and mAP50-95.
 4. Keep external evaluation images separate from training data. Do not relabel or train on these images based only on filename hints.
