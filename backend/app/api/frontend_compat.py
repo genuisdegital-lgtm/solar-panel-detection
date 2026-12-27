@@ -19,7 +19,7 @@ from supabase import create_client
 
 from app.core.supabase_client import get_supabase
 from app.api.defect_mapping import map_detector_class
-from app.repositories import image_repo, inspection_repo, membership_repo, model_repo, profile_repo
+from app.repositories import image_repo, inspection_repo, membership_repo, model_repo, panel_repo, profile_repo
 from app.schemas.inspection import InspectionCreate, InspectionStatus
 from app.schemas.user import CurrentUser, OrgRole
 from app.security.auth import get_current_user
@@ -404,10 +404,16 @@ async def create_inspection(request: Request, response: Response,
     if not memberships:
         raise HTTPException(403, "Create or join an organization before uploading")
     org_id = UUID(str(memberships[0]["organization_id"]))
+    resolved_panel_id = panel_repo.resolve_reference(panel_id, org_id) if panel_id else None
+    if panel_id and resolved_panel_id is None:
+        raise HTTPException(
+            422,
+            "Panel not found in your organization. Enter an existing panel name or UUID.",
+        )
     ext = "jpg" if image.content_type == "image/jpeg" else "png"
     path = f"{org_id}/{user.id}/{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}.{ext}"
     storage_service.upload_bytes("originals", path, data, image.content_type)
-    body = InspectionCreate(organization_id=org_id, storage_path=path, panel_id=UUID(panel_id) if panel_id else None)
+    body = InspectionCreate(organization_id=org_id, storage_path=path, panel_id=resolved_panel_id)
     out, created = inspection_service.create(body, user, enqueue=start_analysis)
     get_supabase().table("inspections").update({"site": site, "panel_type": panel_type, "inspected_at": inspected_on.isoformat()}).eq("id", str(out.id)).execute()
     if not start_analysis:
