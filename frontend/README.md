@@ -1,8 +1,8 @@
 # Solar AI Inspection — Frontend
 
 React frontend for the Solar AI Inspection System. **Figma is the visual source of truth**
-(file `TNHr554ugSsIXRMuksq8Af`; see `../FIGMA_DESIGN_AUDIT.md`). Frontend only: no AI analysis runs in this app.
-It works today with a built-in mock API and switches to the real backend with one setting.
+(file `TNHr554ugSsIXRMuksq8Af`). Frontend only: no AI analysis runs in this app.
+It uses the real backend by default and switches to a built-in mock API with one setting.
 
 **Backend developer: start with [`API_CONTRACT.md`](./API_CONTRACT.md).**
 
@@ -20,11 +20,15 @@ Requires Node 20.19 or newer.
 
 ### Mock or real backend
 
-```bash
-cp .env.example .env.local
-VITE_API_MODE=mock   # default: in-browser mock data, any email/password signs in
-VITE_API_MODE=http   # real FastAPI backend at VITE_API_BASE_URL (default /api/v1)
-```
+Settings live in `frontend/.env.local` (never committed). Restart `npm run dev` after changing it.
+
+| `.env.local` | Result |
+|---|---|
+| `VITE_API_MODE=mock` | In-browser sample data. Any valid email format and any password signs in. |
+| Copy of `.env.example` | Real API on the team's Render server, through the Vite proxy. |
+| Copy of `.env.example` with `VITE_DEV_PROXY_TARGET=http://localhost:8000` | Real API running on your PC. |
+
+Without a `.env.local`, the app uses the real API at `/api/v1`, proxied to `http://localhost:8000`.
 
 In mock mode a blue notice on the results page says the data is sample data. Upload a file whose name
 contains `fail` to see the failed-analysis screen.
