@@ -60,9 +60,14 @@ def _ensure_weights(row: dict) -> str:
         logger.error("Could not download the model weights: %s", type(exc).__name__)
         raise InferenceError("MODEL_LOAD_FAILED", "The detector model could not be downloaded.", retryable=True)
 
-    if _sha256(tmp) != expected:
+    actual = _sha256(tmp)
+    actual_size = os.path.getsize(tmp)
+    if actual != expected:
         os.remove(tmp)
-        logger.error("Model weights SHA-256 mismatch: refusing to load them")
+        logger.error(
+            "Model weights SHA-256 mismatch: refusing to load them "
+            "(expected=%s actual=%s bytes=%s)", expected, actual, actual_size
+        )
         raise InferenceError("MODEL_LOAD_FAILED", "The detector model failed its integrity check.")
     os.replace(tmp, local)
     return local
