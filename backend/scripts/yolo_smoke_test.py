@@ -1,66 +1,57 @@
-"""Manual CPU smoke test for the registered YOLO detector.
+"""CPU inference check on one real solar-panel image using registered YOLO weights.
 
 The engine verifies the downloaded weights SHA-256 before Ultralytics loads them.
-This uses a synthetic image only to verify the inference pipeline, not model accuracy.
+This is a one-image functional check, not a statistically valid accuracy evaluation.
 """
+import argparse
 import json
-import os
 import sys
-import tempfile
 from pathlib import Path
 
-# The workflow runs this file from backend/, while Python otherwise places only
-# backend/scripts/ on sys.path when executing a script by filename.
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND_ROOT.parent
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
-
-import cv2
-import numpy as np
 
 from app.core.config import get_settings
 from app.worker.engines.yolo import YoloEngine
 
 
+DEFAULT_IMAGE = "datasets/external/images/Bird-100-_jpg.rf.c6f005506ec28c9ff734904457c0d25d.jpg"
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--image", default=DEFAULT_IMAGE, help="Image path relative to repository root, or absolute path.")
+    args = parser.parse_args()
+
     settings = get_settings()
     if not settings.supabase_url or not settings.supabase_service_role_key.get_secret_value():
         raise SystemExit("Missing Supabase credentials.")
 
+    image_path = Path(args.image)
+    if not image_path.is_absolute():
+        image_path = REPO_ROOT / image_path
+    if not image_path.is_file():
+        raise SystemExit(f"Image not found: {image_path}")
+
     print("Loading registered YOLO detector from Supabase Storage...")
     engine = YoloEngine()  # Downloads once, checks SHA-256, loads, checks DB classes.
-
     names = {int(key): str(value) for key, value in engine._model.names.items()}
     print("Verified model:", engine.version)
     print("Verified classes:", json.dumps(names, sort_keys=True))
+    print("Running inference on:", image_path.relative_to(REPO_ROOT) if image_path.is_relative_to(REPO_ROOT) else image_path.name)
 
-    # Random texture provides a high-frequency image for the provisional blur gate.
-    rng = np.random.default_rng(42)
-    image = rng.integers(0, 256, size=(640, 640, 3), dtype=np.uint8)
-    with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as handle:
-        image_path = handle.name
-    try:
-        if not cv2.imwrite(image_path, image):
-            raise RuntimeError("Could not create synthetic smoke-test image.")
-        result = engine.run_inference(image_path)
-    finally:
-        try:
-            os.unlink(image_path)
-        except FileNotFoundError:
-            pass
+    result = engine.run_inference(str(image_path))
+    print("Image:", json.dumps(result.get("image_info"), sort_keys=True))
+    print("Quality:", json.dumps(result.get("quality"), sort_keys=True))
+    print("Detections:", json.dumps(result.get("detections", []), sort_keys=True))
+    print("Timings (ms):", json.dumps(result.get("timings_ms", {}), sort_keys=True))
 
     if not result.get("quality", {}).get("passed"):
-        raise RuntimeError(f"Smoke image did not pass quality gate: {result.get('quality')}")
-    if result.get("image_info") != {"width": 640, "height": 640}:
-        raise RuntimeError(f"Unexpected image dimensions: {result.get('image_info')}")
-    if "total" not in result.get("timings_ms", {}):
-        raise RuntimeError("Inference timing was not returned.")
-
-    print("CPU inference smoke test: PASS")
-    print("Image:", result["image_info"])
-    print("Timings (ms):", json.dumps(result["timings_ms"], sort_keys=True))
-    print("Detections on synthetic image:", len(result.get("detections", [])))
-    print("Note: synthetic-image detections are not an accuracy evaluation.")
+        raise SystemExit("IMAGE_QUALITY_GATE_FAILED: detector was not run on this image.")
+    print("REAL-IMAGE YOLO INFERENCE: PASS")
+    print("Note: one image confirms execution only; it does not establish model accuracy.")
 
 
 if __name__ == "__main__":
