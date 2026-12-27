@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from supabase import create_client
 
 from app.core.supabase_client import get_supabase
+from app.api.defect_mapping import map_detector_class
 from app.repositories import image_repo, inspection_repo, membership_repo, model_repo, profile_repo
 from app.schemas.inspection import InspectionCreate, InspectionStatus
 from app.schemas.user import CurrentUser, OrgRole
@@ -60,13 +61,22 @@ def _inspection_summary(row: dict, org_id: UUID, user: CurrentUser) -> dict:
     ds = inspection_repo.list_detections(UUID(str(row["id"]))) if row.get("status") == "completed" else []
     anomalies = inspection_repo.list_anomalies(UUID(str(row["id"]))) if row.get("status") == "completed" else []
     pending = [a for a in anomalies if a.get("decision", "pending") == "pending"]
-    classes = sorted({d.get("class_name", "crack") for d in ds if d.get("class_name") in {"dust", "bird", "leaves", "crack", "surface"}})
-    if row.get("status") == "completed" and not classes and ds:
-        classes = ["crack"]
     known = {}
     if row.get("detector_model_id"):
         known = {x["class_id"]: x for x in model_repo.list_classes(UUID(str(row["detector_model_id"])))}
-    defect_count = sum(1 for d in ds if known.get(d["class_id"], {}).get("is_defect", True))
+    # Only registry-confirmed defects are counted or shown. Healthy classes
+    # (clean/normal) and unknown labels must never become fake crack overlays.
+    mapped_classes = {
+        map_detector_class(d.get("class_name", ""))
+        for d in ds
+        if known.get(d.get("class_id"), {}).get("is_defect") is True
+    }
+    classes = sorted(c for c in mapped_classes if c is not None)
+    defect_count = sum(
+        1 for d in ds
+        if known.get(d.get("class_id"), {}).get("is_defect") is True
+        and map_detector_class(d.get("class_name", "")) is not None
+    )
     return {"id": str(row["id"]), "panel_id": str(row.get("panel_id") or "—"),
             "site": row.get("site") or "—",
             "inspected_at": (row.get("inspected_at") or row.get("created_at") or datetime.now(timezone.utc).isoformat()),
@@ -459,8 +469,16 @@ def inspection_results(inspection_id: UUID, user: CurrentUser = Depends(get_curr
     w, h = (original or {}).get("width") or 1, (original or {}).get("height") or 1
     detections = []
     for d in detail.detections:
+        # Healthy classifications are not defect boxes. Unknown classes are
+        # logged and omitted rather than being incorrectly displayed as cracks.
+        if not d.is_defect:
+            continue
+        ui_class = map_detector_class(d.class_name)
+        if ui_class is None:
+            logger.warning("Omitting unsupported detector class from frontend results: %s", d.class_name)
+            continue
         x1, y1, x2, y2 = d.bbox
-        detections.append({"id": f"det_{d.index}", "class": d.class_name if d.class_name in {"dust","bird","leaves","crack","surface"} else "crack",
+        detections.append({"id": f"det_{d.index}", "class": ui_class,
                            "confidence": d.confidence, "bbox": {"x": x1/w, "y": y1/h, "width": (x2-x1)/w, "height": (y2-y1)/h},
                            "area_ratio": max(0, ((x2-x1)*(y2-y1))/(w*h)), "severity": "medium"})
     regions = []
